@@ -71,7 +71,7 @@
       index = new NS.OwnedIndex(entries);
       diag.libraryTitles = index.size;
       console.info(`[Libby Owned] library: ${index.size} titles; debug logging ${debug ? 'on' : 'off'}`);
-      if (!index.size) console.warn('[Libby Owned] no library imported; open the extension options to import one');
+      if (!index.size) console.warn('[Libby Owned] no library imported; import one from the extension options page or the userscript 📚 panel');
       saveDiag();
       clearBadges();
       scheduleScan();
@@ -95,7 +95,8 @@
   }
 
   window.addEventListener('message', (e) => {
-    if (e.source !== window || !e.data || typeof e.data.__libbyOwned !== 'string') return;
+    // Origin, not e.source === window: userscript sandboxes wrap `window`.
+    if (e.origin !== location.origin || !e.data || typeof e.data.__libbyOwned !== 'string') return;
     const d = e.data;
     if (d.__libbyOwned === 'hook-alive') {
       diag.hookAlive = true;
@@ -124,7 +125,11 @@
     saveDiag();
     scheduleScan();
   });
-  window.postMessage({ __libbyOwned: 'replay' }, location.origin);
+  try {
+    window.postMessage({ __libbyOwned: 'replay' }, location.origin);
+  } catch (e) {
+    /* opaque-origin frame (origin "null") */
+  }
 
   // ---- DOM scanning --------------------------------------------------------
 

@@ -25,6 +25,21 @@ Hover a badge to see which of your entries matched, with their formats and statu
 
 The toolbar icon shows how many badges are on the current Libby page.
 
+## Install as a userscript (Safari, Firefox, others)
+
+`dist/libby-owned.user.js` is the same code packaged as one userscript. It works with the [Userscripts](https://github.com/quoid/userscripts) app (Safari on macOS/iOS), Tampermonkey and Violentmonkey.
+
+1. Add `dist/libby-owned.user.js` to your userscript manager. For the Userscripts app, put the file in its scripts folder or paste it into a new script.
+2. Allow the script on libbyapp.com, amazon.com and audible.com if the manager asks.
+3. Open any of those sites and click the 📚 button at the bottom left. Use **Import CSV or JSON…** there. All three sites share one library, kept in the manager's storage.
+
+The panel shows the library summary, import messages, what the script found on the current page, and settings (debug logging, hide the 📚 button). If you hide the button, add `#libby-owned` to the page address, or use the manager's menu command, to open the panel again.
+
+Differences from the extension:
+
+- On Libby, the script reads book data from Libby's API responses by inserting a small inline script. If the page's Content Security Policy blocks that script, the panel reports it, and Libby badges fall back to matching on title plus an author name next to the title. Format and narrator checks are then weaker.
+- The script is built from the extension sources. After changing anything under `src/`, run `npm run build:userscript`. `npm test` fails while `dist/` is out of date.
+
 ## Your list
 
 CSV (comma, semicolon or tab separated) with a header row, or JSON (an array of objects, or an object containing one). Header and key names are matched loosely:

@@ -2,8 +2,9 @@
   "name": "libby-owned",
   "version": "0.3.0",
   "private": true,
-  "description": "Chrome extension that marks Libby titles you already own.",
+  "description": "Browser extension and userscript that mark Libby, Amazon and Audible titles you already own.",
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "build:userscript": "node scripts/build-userscript.js"
   }
 }
