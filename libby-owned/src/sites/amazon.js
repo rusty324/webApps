@@ -25,6 +25,15 @@
     return [...blob.matchAll(/ISBN-1[03]\s*:?\s*([\d-]{10,17}X?)/gi)].map((m) => m[1]);
   }
 
+  // Swatch ids name the format: tmm-grid-swatch-KINDLE, -AUDIO_DOWNLOAD, -HARDCOVER...
+  function swatchType(el) {
+    const m = (el.id || '').match(/^tmm-grid-swatch-([A-Z0-9_]+)$/);
+    if (!m) return null;
+    if (/KINDLE|EBOOK/.test(m[1])) return 'ebook';
+    if (/AUDIO|MP3/.test(m[1])) return 'audiobook';
+    return /OTHER|UNKNOWN/.test(m[1]) ? null : 'physical';
+  }
+
   // Format swatches ("Kindle $9.99", "Audiobook $0.00 with membership", "Paperback ...").
   function swatches(doc) {
     const out = [];
@@ -36,7 +45,7 @@
         el.querySelector('.a-button-text > span:first-child') ||
         el.querySelector('.a-button-text') ||
         el;
-      const type = formatOf(text(label).slice(0, 40));
+      const type = swatchType(el) || formatOf(text(label).slice(0, 40));
       if (!type) continue;
       const selected = el.matches('.selected, .a-button-selected') || !!el.querySelector('.a-button-selected');
       out.push({ el: label, type, selected });
@@ -64,6 +73,7 @@
         narrators,
         type,
         ids: uniq([asin, ...isbnsOn(doc)]),
+        primary: true,
         formatLinks: formats.filter((f) => !f.selected),
       },
     ];
@@ -79,6 +89,7 @@
       const by = [...card.querySelectorAll('.a-row')].map(text).find((t) => /^by\s/i.test(t));
       const formatLinks = [];
       for (const a of card.querySelectorAll('a')) {
+        if (a.contains(h2)) continue; // the title link
         const t = text(a);
         if (t.length > 40) continue;
         const type = formatOf(t);

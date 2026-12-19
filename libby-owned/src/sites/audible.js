@@ -69,6 +69,7 @@
         narrators,
         type: 'audiobook',
         ids: uniq([asin, ld && (ld.productID || ld.sku || ld.isbn)]),
+        primary: true,
         formatLinks: [],
       },
     ];

@@ -3,7 +3,9 @@
 // returns records:
 //   { anchor, container, title, authors, narrators, type, ids, formatLinks }
 // anchor: element the badge goes after; container: the whole listing (the
-// generic text scan skips it); formatLinks: [{ el, type }] for per-format marks.
+// generic text scan skips it); formatLinks: [{ el, type }] for per-format marks;
+// primary: the book the page is about (its other mentions on the page are not
+// badged again).
 (function (root) {
   'use strict';
   const NS = (root.LibbyOwned = root.LibbyOwned || {});
@@ -22,8 +24,18 @@
     return hit ? hit[1] : null;
   }
 
+  // Visible-ish text of an element: skips <script>/<style> (Amazon puts a
+  // script inside its Audiobook format button) and our own badges.
   function text(el) {
-    return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    if (!el) return '';
+    const parts = [];
+    const w = el.ownerDocument.createTreeWalker(el, 4 /* NodeFilter.SHOW_TEXT */);
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const p = n.parentElement;
+      if (p && p.closest('script, style, noscript, .libby-owned-badge')) continue;
+      parts.push(n.nodeValue);
+    }
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
   }
 
   // "by Andy Weir and Ray Porter | May 4, 2021" -> ["Andy Weir", "Ray Porter"]

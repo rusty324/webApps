@@ -204,7 +204,7 @@
     const entries = index.lookupTitleText(text);
     if (!entries.length) return null;
     const titleKey = NS.basicNormalize(text);
-    const ok = entries.filter((it) => !it.surnames.size || authorNearby(host, titleKey, [...it.surnames]));
+    const ok = entries.filter((it) => !pageEntries.has(it.entry) && (!it.surnames.size || authorNearby(host, titleKey, [...it.surnames])));
     return ok.length ? { result: NS.evaluate({ type: null }, ok), sig: 'dom:' + key } : null;
   }
 
@@ -237,7 +237,12 @@
 
   // Listings read by the site reader: one badge per listing, plus a compact
   // mark on each other format of it that you own ("Kindle", "Paperback"...).
+  // Owned entries matching the book a product page is about; the generic scan
+  // doesn't badge further mentions of them on that page.
+  let pageEntries = new Set();
+
   function scanRecords() {
+    pageEntries = new Set();
     if (!SITE) return { records: 0, badged: 0 };
     let records;
     try {
@@ -250,7 +255,9 @@
     for (const rec of records) {
       if (rec.container) rec.container.setAttribute(RECORD_ATTR, '');
       const sig = 'rec:' + ((rec.ids && rec.ids[0]) || NS.normalizeTitle(rec.title)) + ':' + rec.type;
-      if (applyBadge(rec.anchor, { result: index.match(rec), sig })) badged++;
+      const result = index.match(rec);
+      if (rec.primary && result) for (const e of result.matches) pageEntries.add(e);
+      if (applyBadge(rec.anchor, { result, sig })) badged++;
       for (const f of rec.formatLinks || []) {
         const r = index.match({ ...rec, type: f.type });
         applyBadge(f.el, r && r.status === 'owned' ? { result: { ...r, label: 'Own ' + f.type }, sig: sig + ':' + f.type } : null, true);
@@ -313,11 +320,20 @@
     document.querySelectorAll('.' + BADGE_CLASS).forEach((b) => b.remove());
   }
 
+  // Debounced, but never postponed for more than MAX_WAIT: Amazon pages keep
+  // changing (carousels, ads) and would otherwise never settle.
+  const MAX_WAIT = 1500;
   let timer = null;
+  let pendingSince = 0;
   function scheduleScan() {
     clearTimeout(timer);
-    // Amazon pages change constantly (carousels, ads); scan them less eagerly.
-    timer = setTimeout(scan, SITE ? 600 : 300);
+    const now = Date.now();
+    if (!pendingSince) pendingSince = now;
+    const delay = Math.max(0, Math.min(SITE ? 600 : 300, pendingSince + MAX_WAIT - now));
+    timer = setTimeout(() => {
+      pendingSince = 0;
+      scan();
+    }, delay);
   }
 
   const isOurs = (node) => node.nodeType === 1 && node.classList.contains(BADGE_CLASS);
