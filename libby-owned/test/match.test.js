@@ -106,3 +106,22 @@ test('sequels, graphic novels and numbered entries are not the same book', () =>
   assert.equal(m('World War Z', 'Max Brooks', 'An Oral History of the Zombie War').status, 'owned');
   assert.equal(m('One-Punch Man, Vol. 01', 'ONE').status, 'owned');
 });
+
+test('physical listing (Amazon paperback/hardcover)', () => {
+  assert.equal(owned.match({ title: 'Holes', type: 'physical', authors: ['Louis Sachar'] }).status, 'owned');
+  const r = owned.match({ title: 'Project Hail Mary', type: 'physical', authors: ['Andy Weir'] });
+  assert.equal(r.status, 'other-format');
+  assert.equal(r.label, 'Own audiobook');
+});
+
+test('ASIN/ISBN match exactly, even when the store title differs', () => {
+  const idx = new NS.OwnedIndex([
+    { title: 'Shield Hero: Vol.16', authors: ['Aneko Yusagi'], narrators: [], formats: ['ebook'], ids: ['B08XYZ1234'] },
+    { title: 'Dune', authors: ['Frank Herbert'], narrators: [], formats: ['physical'], ids: ['9780441172719'] },
+  ]);
+  assert.equal(idx.match({ title: 'The Rising of the Shield Hero Volume 16', authors: ['Aneko Yusagi'], type: 'ebook', ids: ['b08xyz1234'] }).status, 'owned');
+  assert.equal(idx.match({ title: 'Dune (Deluxe Edition)', authors: ['Herbert'], type: 'physical', ids: ['978-0-441-17271-9'] }).status, 'owned');
+  assert.equal(idx.match({ title: 'Something Else', authors: ['Nobody'], type: 'ebook', ids: ['B000000000'] }), null);
+  // An ID hit and a title hit on the same entry count once.
+  assert.equal(idx.match({ title: 'Dune', authors: ['Frank Herbert'], type: 'physical', ids: ['9780441172719'] }).matches.length, 1);
+});

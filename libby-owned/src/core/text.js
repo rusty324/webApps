@@ -121,6 +121,13 @@
     return (2 * hits) / (a.length + b.length - 2);
   }
 
-  Object.assign(NS, { basicNormalize, normalizeTitle, titleKeys, surname, personKey, splitNames, dice });
+  // ASIN / ISBN for comparison: "978-0-593-13520-4" -> "9780593135204".
+  // Goodreads exports wrap them as ="0593135202".
+  function normalizeId(id) {
+    const s = String(id == null ? '' : id).toUpperCase().replace(/[^0-9A-Z]/g, '');
+    return s.length >= 10 && s.length <= 13 ? s : '';
+  }
+
+  Object.assign(NS, { normalizeId, basicNormalize, normalizeTitle, titleKeys, surname, personKey, splitNames, dice });
   if (typeof module === 'object' && module.exports) module.exports = NS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

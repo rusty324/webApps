@@ -16,6 +16,8 @@
     narrator: ['narrator', 'narrators', 'narratedby', 'reader', 'readby', 'performer', 'performers', 'narratorname'],
     format: ['format', 'formats', 'ownedformats', 'type', 'mediatype', 'media', 'binding', 'kind'],
     status: ['status', 'readstatus', 'readingstatus', 'exclusiveshelf', 'shelf'],
+    asin: ['asin', 'audibleasin', 'kindleasin'],
+    isbn: ['isbn', 'isbn13', 'isbn10', 'ean'],
   };
 
   const FORMAT_PATTERNS = [
@@ -125,6 +127,11 @@
       formats: normalizeFormats(get('format'), narrators.length > 0),
     };
     if (subtitle) entry.subtitle = subtitle;
+    const ids = [get('asin'), get('isbn')]
+      .flatMap((v) => (Array.isArray(v) ? v : [v]))
+      .map(NS.normalizeId)
+      .filter(Boolean);
+    if (ids.length) entry.ids = [...new Set(ids)];
     const status = get('status');
     if (typeof status === 'string' && status.trim()) entry.status = status.trim();
     return entry;
@@ -184,6 +191,7 @@
       else {
         prev.formats = FORMAT_ORDER.filter((f) => prev.formats.includes(f) || e.formats.includes(f));
         prev.narrators = [...new Set([...prev.narrators, ...e.narrators])];
+        if (e.ids) prev.ids = [...new Set([...(prev.ids || []), ...e.ids])];
       }
     });
     const entries = [...byKey.values()];

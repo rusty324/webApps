@@ -91,3 +91,11 @@ test('JSON records with mixed key names and narrator lists', () => {
   assert.deepEqual(entries[0].narrators, ['Jim Dale']);
   assert.deepEqual(entries[1].narrators, ['Martin Jarvis', 'Full Cast']);
 });
+
+test('asin and isbn columns become ids (Goodreads ="..." wrapping stripped)', () => {
+  const csv = 'Title,Author,ISBN13,ASIN\nDune,Frank Herbert,"=""9780441172719""",\nShield Hero,Aneko Yusagi,,B08XYZ1234\nNo Ids,Someone,,\n';
+  const { entries } = NS.parseLibrary(csv, 'x.csv');
+  assert.deepEqual(entries[0].ids, ['9780441172719']);
+  assert.deepEqual(entries[1].ids, ['B08XYZ1234']);
+  assert.equal(entries[2].ids, undefined);
+});

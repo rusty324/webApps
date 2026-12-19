@@ -9,7 +9,7 @@
 <body>
   <main>
     <h1>Libby Owned</h1>
-    <p class="lede">Import a list of the books and audiobooks you own. Matching titles get a badge on <a href="https://libbyapp.com" target="_blank" rel="noopener">libbyapp.com</a>.</p>
+    <p class="lede">Import a list of the books and audiobooks you own. Matching titles get a badge on <a href="https://libbyapp.com" target="_blank" rel="noopener">Libby</a>, <a href="https://www.amazon.com" target="_blank" rel="noopener">Amazon</a> and <a href="https://www.audible.com" target="_blank" rel="noopener">Audible</a>.</p>
 
     <section>
       <h2>Your library</h2>
@@ -31,6 +31,7 @@
           <li><b>Narrator</b>: <code>narrator</code>, <code>narrators</code>, <code>narrated by</code>, <code>read by</code></li>
           <li><b>Format(s)</b> (optional): <code>format</code>, <code>formats</code>, <code>type</code>, <code>binding</code>. A list (<code>["ebook","audio"]</code> or <code>ebook; audio</code>) means you own several formats. Recognized: audio / ebook (kindle, epub…) / physical (print, paperback, hardcover…).</li>
           <li><b>Status</b> (optional, shown in the tooltip): <code>status</code>, <code>shelf</code></li>
+          <li><b>ASIN / ISBN</b> (optional): <code>asin</code>, <code>isbn</code>, <code>isbn13</code>. Matched exactly on Amazon and Audible.</li>
         </ul>
         <p>Without a format column, rows with a narrator are audiobooks and the rest are books of unspecified format (treated like ebooks). Separate multiple people with <code>;</code>, <code>&amp;</code>, <code>and</code> or commas.</p>
 <pre>title,author,narrator,format
@@ -49,6 +50,7 @@ The Name of the Wind,Patrick Rothfuss,,ebook</pre>
         <select name="type">
           <option value="audiobook">Libby audiobook</option>
           <option value="ebook">Libby ebook</option>
+          <option value="physical">Physical book (Amazon)</option>
           <option value="">Unknown format</option>
         </select>
         <button type="submit">Check</button>
@@ -70,8 +72,8 @@ The Name of the Wind,Patrick Rothfuss,,ebook</pre>
 
     <section>
       <h2>Troubleshooting</h2>
-      <label class="check"><input id="debug" type="checkbox"> Debug logging: write what the extension captures and badges to the Libby tab’s console (DevTools → Console, filter “Libby Owned”).</label>
-      <h3>Diagnostics from the last Libby visit</h3>
+      <label class="check"><input id="debug" type="checkbox"> Debug logging: write what the extension captures and badges to the browser tab’s console (DevTools → Console, filter “Libby Owned”).</label>
+      <h3>Diagnostics from the last visit to Libby, Amazon or Audible</h3>
       <ul id="diagSummary" class="warnings"></ul>
       <p><button id="copyDiag" type="button" class="secondary">Copy diagnostics</button> <span id="copied" class="hint"></span></p>
       <details>

@@ -1,5 +1,7 @@
-// Isolated-world content script: keeps the owned-library index, collects the
-// title records forwarded by page-hook.js and badges matching titles on the page.
+// Isolated-world content script: keeps the owned-library index and badges
+// matching titles on the page. On Libby, book records come from page-hook.js;
+// on Amazon and Audible, a site reader (src/sites/) pulls them from the page.
+// Anything else that looks like an owned title is caught by a generic text scan.
 (function () {
   'use strict';
   const NS = globalThis.LibbyOwned;
@@ -10,6 +12,8 @@
   const MAX_TEXT = 300;
   const ID_RE = /(?:^|[/=])(\d{4,})(?=$|[/?#&])/g;
   const ICONS = { owned: '✓', 'other-recording': '≈', 'other-format': '◐' };
+  const RECORD_ATTR = 'data-libby-owned-record';
+  const SITE = (NS.sites || []).find((s) => s.test(location)) || null;
 
   let index = new NS.OwnedIndex([]);
   let debug = false;
@@ -24,6 +28,7 @@
 
   const diag = {
     version: VERSION,
+    site: SITE ? SITE.name : 'libby',
     url: location.href,
     startedAt: new Date().toISOString(),
     hookAlive: false,
@@ -203,7 +208,7 @@
     return ok.length ? { result: NS.evaluate({ type: null }, ok), sig: 'dom:' + key } : null;
   }
 
-  function applyBadge(host, found) {
+  function applyBadge(host, found, compact) {
     const next = host.nextElementSibling;
     const existing = next && next.classList.contains(BADGE_CLASS) ? next : null;
     const result = found && found.result;
@@ -214,9 +219,9 @@
     const sig = found.sig + '|' + result.status + '|' + result.label;
     if (existing && existing.dataset.sig === sig) return true;
     const badge = existing || document.createElement('span');
-    badge.className = BADGE_CLASS + ' ' + BADGE_CLASS + '--' + result.status;
+    badge.className = BADGE_CLASS + ' ' + BADGE_CLASS + '--' + result.status + (compact ? ' ' + BADGE_CLASS + '--compact' : '');
     badge.dataset.sig = sig;
-    badge.textContent = ICONS[result.status] + ' ' + result.label;
+    badge.textContent = compact ? ICONS[result.status] : ICONS[result.status] + ' ' + result.label;
     badge.title = 'In your library:\n' + result.detail;
     if (!existing) host.insertAdjacentElement('afterend', badge);
     return true;
@@ -230,16 +235,47 @@
     }
   }
 
+  // Listings read by the site reader: one badge per listing, plus a compact
+  // mark on each other format of it that you own ("Kindle", "Paperback"...).
+  function scanRecords() {
+    if (!SITE) return { records: 0, badged: 0 };
+    let records;
+    try {
+      records = SITE.collect(document);
+    } catch (e) {
+      recordError(SITE.name + ' reader', e);
+      return { records: 0, badged: 0 };
+    }
+    let badged = 0;
+    for (const rec of records) {
+      if (rec.container) rec.container.setAttribute(RECORD_ATTR, '');
+      const sig = 'rec:' + ((rec.ids && rec.ids[0]) || NS.normalizeTitle(rec.title)) + ':' + rec.type;
+      if (applyBadge(rec.anchor, { result: index.match(rec), sig })) badged++;
+      for (const f of rec.formatLinks || []) {
+        const r = index.match({ ...rec, type: f.type });
+        applyBadge(f.el, r && r.status === 'owned' ? { result: { ...r, label: 'Own ' + f.type }, sig: sig + ':' + f.type } : null, true);
+      }
+    }
+    if (diag.capturedSample.length < 8) {
+      for (const r of records.slice(0, 8 - diag.capturedSample.length)) {
+        diag.capturedSample.push({ title: r.title, type: r.type, authors: r.authors, narrators: r.narrators, ids: r.ids, formats: (r.formatLinks || []).map((f) => f.type) });
+      }
+    }
+    diag.captured = Math.max(diag.captured, records.length);
+    return { records: records.length, badged };
+  }
+
   function scanInner() {
     if (!document.body) return;
     if (!index.size) return;
+    const structured = scanRecords();
     const hosts = new Map(); // host element -> candidate texts
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
       acceptNode(n) {
         const t = n.nodeValue;
         if (!t || t.length > MAX_TEXT || t.trim().length < 2) return NodeFilter.FILTER_REJECT;
         const p = n.parentElement;
-        if (!p || SKIP_TAGS.has(p.tagName.toUpperCase()) || p.closest('.' + BADGE_CLASS)) return NodeFilter.FILTER_REJECT;
+        if (!p || SKIP_TAGS.has(p.tagName.toUpperCase()) || p.closest('.' + BADGE_CLASS + ', [' + RECORD_ATTR + ']')) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
       },
     });
@@ -254,7 +290,7 @@
         for (const t of texts) if (t.length >= 3 && t.length <= 80 && diag.pageTextSample.length < 40) diag.pageTextSample.push(t);
       }
     }
-    let badged = 0;
+    let badged = structured.badged;
     for (const [host, texts] of hosts) {
       const whole = (host.textContent || '').trim();
       if (whole.length <= MAX_TEXT) texts.add(whole);
@@ -264,7 +300,7 @@
     }
     log(`scan: ${hosts.size} text elements, ${badged} badge(s), ${media.size} captured titles`);
     diag.scans++;
-    diag.lastScan = { textElements: hosts.size, badges: badged, at: new Date().toISOString() };
+    diag.lastScan = { textElements: hosts.size, listings: structured.records, badges: badged, at: new Date().toISOString() };
     saveDiag();
     try {
       chrome.runtime.sendMessage({ type: 'badges', count: badged }, () => void chrome.runtime.lastError);
@@ -280,7 +316,8 @@
   let timer = null;
   function scheduleScan() {
     clearTimeout(timer);
-    timer = setTimeout(scan, 300);
+    // Amazon pages change constantly (carousels, ads); scan them less eagerly.
+    timer = setTimeout(scan, SITE ? 600 : 300);
   }
 
   const isOurs = (node) => node.nodeType === 1 && node.classList.contains(BADGE_CLASS);

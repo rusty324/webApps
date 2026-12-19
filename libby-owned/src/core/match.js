@@ -53,6 +53,7 @@
       keys: NS.titleKeys(entry.title, entry.subtitle),
       surnames: new Set(entry.authors.map(NS.surname).filter(Boolean)),
       narrators: people(entry.narrators),
+      ids: (entry.ids || []).map(NS.normalizeId).filter(Boolean),
     };
   }
 
@@ -81,6 +82,7 @@
       this.bySurname = new Map();
       this.byTitleKey = new Map();
       this.noAuthor = [];
+      this.byId = new Map();
       const push = (map, k, v) => {
         if (!map.has(k)) map.set(k, []);
         map.get(k).push(v);
@@ -90,6 +92,7 @@
         else this.noAuthor.push(it);
         for (const k of it.keys.full) push(this.byTitleKey, k, it);
         if (it.keys.main && !it.keys.full.has(it.keys.main)) push(this.byTitleKey, it.keys.main, it);
+        for (const id of it.ids) push(this.byId, id, it);
       }
       // Precompute the surnames that appear in the library for DOM fallback checks.
       this.allSurnames = new Set(this.bySurname.keys());
@@ -99,8 +102,17 @@
       return this.items.length;
     }
 
-    // Owned items whose title (and, when known, author) match.
-    findMatches({ title, subtitle, authors }) {
+    // Owned items with the same ASIN/ISBN, or whose title (and, when known,
+    // author) match.
+    findMatches({ title, subtitle, authors, ids }) {
+      const byId = new Set();
+      for (const id of ids || []) for (const it of this.byId.get(NS.normalizeId(id)) || []) byId.add(it);
+      const byTitle = title ? this.findTitleMatches({ title, subtitle, authors }) : [];
+      for (const it of byTitle) byId.delete(it);
+      return [...byTitle, ...byId];
+    }
+
+    findTitleMatches({ title, subtitle, authors }) {
       const q = NS.titleKeys(title, subtitle);
       const qSurnames = (authors || []).map(NS.surname).filter(Boolean);
       let pool;
@@ -123,7 +135,7 @@
       return k ? this.byTitleKey.get(k) || [] : [];
     }
 
-    // item: { title, subtitle?, type?: 'audiobook'|'ebook'|..., authors?, narrators? }
+    // item: { title, subtitle?, type?: 'audiobook'|'ebook'|'physical'|null, authors?, narrators?, ids? }
     // Returns null when not owned, else { status, label, detail, matches }.
     //   status: 'owned' | 'other-recording' | 'other-format'
     match(item) {
@@ -145,6 +157,11 @@
       const same = audio.filter((m) => !m.narrators.length || peopleOverlap(m.narrators, qn));
       if (same.length) return result('owned', 'Owned', same);
       return result('other-recording', 'Own other narrator', audio);
+    }
+    if (type === 'physical') {
+      const print = matches.filter((m) => m.formats.has('physical') || m.formats.has('book'));
+      if (print.length) return result('owned', 'Owned', print);
+      return result('other-format', 'Own ' + ownedFormats(matches, 'physical').join(' + '), matches);
     }
     if (type === 'ebook' || type === 'book') {
       const ebooks = matches.filter(isEbookLike);

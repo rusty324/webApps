@@ -18,3 +18,14 @@
 .libby-owned-badge--other-format {
   background: #1565c0;
 }
+.libby-owned-badge--compact {
+  margin-left: 4px;
+  padding: 0 5px;
+  font-size: 10px;
+}
+/* Keep host-site link and font styles off the badge (Amazon, Audible). */
+.libby-owned-badge {
+  text-decoration: none !important;
+  text-transform: none;
+  font-style: normal;
+}

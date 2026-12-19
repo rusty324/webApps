@@ -1,6 +1,12 @@
 # Libby Owned
 
-Chrome extension that marks titles on [libbyapp.com](https://libbyapp.com) that are already in your own library, using a CSV or JSON list you import.
+Chrome extension that marks books on [Libby](https://libbyapp.com), [Amazon](https://www.amazon.com) and [Audible](https://www.audible.com) that are already in your own library, using a CSV or JSON list you import.
+
+| Site | Where badges appear |
+| --- | --- |
+| Libby | Any title on the page (book data is read from Libby's API responses) |
+| Amazon (amazon.com) | Book product pages, including a ✓ on each other format you own (Kindle / Audiobook / Paperback / Hardcover), and search results. Elsewhere, such as "Customers also bought", a title gets a badge only when it exactly matches one of yours and the author is named next to it. |
+| Audible (audible.com) | Audiobook product pages and lists such as search results and "More like this". |
 
 | Badge | Meaning |
 | --- | --- |
@@ -31,12 +37,16 @@ CSV (comma, semicolon or tab separated) with a header row, or JSON (an array of 
   - ebook: ebook, kindle, epub, …
   - physical: physical, print, paperback, hardcover, …
 - **Status** (optional, shown in the tooltip): `status`, `shelf`.
+- **ASIN / ISBN** (optional): `asin`, `isbn`, `isbn13`. On Amazon and Audible these match exactly, even when the store's title differs from yours (for example "The Hobbit: 75th Anniversary Edition").
 
 Without a format column, a row with a narrator is an audiobook, and a row without one is a book of unspecified format (treated like an ebook). Rows with the same title and author are merged. Separate multiple people with `;`, `&` or `and`. "Last, First" is understood for single-word surnames. See `sample/sample-library.csv`.
 
 The list is stored only in this browser, in `chrome.storage.local`.
 
 ## How it works
+
+- On Amazon and Audible, `src/sites/amazon.js` and `src/sites/audible.js` read title, authors, narrators, format and ASIN/ISBN from the page. Audible product pages are read from their schema.org data, which is the most stable source. Amazon is read from its page markup, which Amazon changes from time to time.
+- On every site, a generic scan also badges page text that exactly matches one of your titles when one of its authors is named next to it.
 
 - `src/content/page-hook.js` runs in the page and reads the JSON Libby receives from OverDrive's APIs (`*.overdrive.com`, `libbyapp.com`). From each response it keeps every record that has a title, an id and creators. That gives the exact title, format, authors and narrators, with no dependence on Libby's markup.
 - `src/content/content.js` finds page text equal to a captured title. It works out which record that text belongs to from the nearest link or data attribute holding the title id, or from the page URL, and adds a badge after it.
@@ -52,6 +62,8 @@ The list is stored only in this browser, in `chrome.storage.local`.
 
 - Libby isn't a documented API. If badges disappear or land in odd places, open the import page and check **Troubleshooting → Diagnostics from the last Libby visit**. It explains in plain language where things stopped (never ran on the page, no library, no book data found, no matches). **Copy diagnostics** gives you a report to share; review it first, because it includes titles visible on the page. **Debug logging** adds detailed output to the Libby tab's console (filter "Libby Owned").
 - Libby updates can change both the API and the page structure.
+- Amazon's layout varies (A/B tests, redesigns). If a book page shows no badge, the Diagnostics panel says whether the page was recognized as a book listing.
+- amazon.com and audible.com only, no regional stores.
 - Desktop Chrome only. The Libby mobile apps can't run extensions.
 
 ## Development

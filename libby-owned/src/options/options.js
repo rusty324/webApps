@@ -142,14 +142,30 @@
     const ok = (text) => out.push({ text, ok: true });
     const bad = (text) => out.push({ text });
     if (!diag) {
-      bad('The extension has never run on a Libby page. Check that it is enabled and up to date (reload it on chrome://extensions after updating), that its Site access allows libbyapp.com, and then reload the Libby tab.');
+      bad('The extension has never run on Libby, Amazon or Audible. Check that it is enabled and up to date (reload it on chrome://extensions after updating), that its Site access allows those sites, and then reload the tab.');
       return out;
     }
     const v = chrome.runtime.getManifest().version;
     ok(`Last ran v${diag.version} on ${diag.url} at ${new Date(diag.savedAt || diag.startedAt).toLocaleString()}.`);
-    if (diag.version !== v) bad(`That was an older version (now v${v}). Reload the Libby tab.`);
-    if (!diag.libraryTitles) bad('The Libby tab saw no imported library. Import one above, then reload the Libby tab.');
+    const site = { libby: 'Libby', amazon: 'Amazon', audible: 'Audible' }[diag.site || 'libby'] || diag.site;
+    if (diag.version !== v) bad(`That was an older version (now v${v}). Reload the ${site} tab.`);
+    if (!diag.libraryTitles) bad(`The ${site} tab saw no imported library. Import one above, then reload the tab.`);
     if (diag.errors && diag.errors.length) bad('Errors: ' + diag.errors.join(' | '));
+    if (diag.site && diag.site !== 'libby') {
+      // Amazon / Audible: book details are read from the page itself.
+      const s = diag.lastScan;
+      if (!s) {
+        if (diag.libraryTitles) bad('The page has not been scanned yet.');
+      } else {
+        (s.listings ? ok : bad)(
+          s.listings
+            ? `Recognized ${s.listings} book listing(s) on the page.`
+            : `Recognized no book listings on this ${site} page. Product pages and search results are supported; elsewhere only exact title + author matches are marked. If this was a book page, ${site} may have changed its layout.`
+        );
+        ok(`Last scan: ${s.badges} badge(s).`);
+      }
+      return out;
+    }
     if (!diag.hookAlive) bad('The network hook did not start, so book data cannot be read from Libby (needs Chrome 111 or newer).');
     const reqs = Object.entries(diag.requests || {});
     const parsed = reqs.filter(([, r]) => r.json);
